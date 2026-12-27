@@ -1,0 +1,35 @@
+# ShopGuard settings. Copy to config.yaml and edit.
+
+data_dir: data            # alerts, clips, zones and bills are kept here
+retention_days: 14        # older alerts and clips are deleted
+
+process_fps: 5            # pictures per second analysed per camera
+max_width: 960            # larger pictures are shrunk to this width
+
+detector:
+  type: yolox             # yolox (recommended) | hog (no model file) | motion (demo only)
+  model: models/yolox_tiny.onnx
+  conf: 0.4
+  threads: 2
+
+rules:
+  min_shelf_seconds: 2.0
+  min_billing_seconds: 2.0
+  use_bills: false        # true = also alert when someone stood at billing but no bill was recorded
+  bill_window_seconds: 60
+
+clip:
+  before_seconds: 8
+  after_seconds: 3
+
+web:
+  host: 0.0.0.0           # 127.0.0.1 = only this computer; 0.0.0.0 = the shop network
+  port: 8080
+  password: ""            # set one. Any user name works with this password.
+
+cameras:
+  - name: counter
+    source: rtsp://user:password@192.168.1.10:554/stream1
+  # - name: aisle
+  #   source: rtsp://user:password@192.168.1.10:554/stream2
+  # A USB webcam is "0". A recorded video file path also works.

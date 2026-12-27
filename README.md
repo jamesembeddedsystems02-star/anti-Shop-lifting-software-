@@ -1,0 +1,130 @@
+# ShopGuard
+
+Offline theft alerts for small shops, using the CCTV cameras the shop already has.
+
+ShopGuard runs on one computer inside the shop. It reads the camera video, follows each
+person, and sends the owner a short clip when someone picks from a shelf and leaves without
+paying. No internet is needed after installation and no video leaves the shop.
+
+It never decides that someone is a thief. It shows a clip and the owner decides.
+
+## What it does today (version 0.1)
+
+| Rule | When it fires | Needs |
+|---|---|---|
+| **walk-out** | A person stood at a shelf, did not stop at the billing counter, and reached the exit | Cameras only |
+| **no-bill** | A person stood at a shelf and at the counter, but the billing system recorded no bill around that time | Cameras + bill times |
+
+Also included:
+
+- A web page on the shop network: live view, alerts with clips, "Real theft" / "False alarm" buttons.
+- A zone editor in the browser: click the shelf, billing and exit areas on the camera picture.
+- Automatic reconnect when a camera drops, and automatic deletion of old clips.
+- A cartoon demo video, so you can see it work before connecting a camera.
+
+## What it does not do yet
+
+- **It does not count items.** Comparing "5 picked, 3 billed" needs a hand or pose model watching
+  the shelves. That is the next step (see Roadmap).
+- **Each camera works alone.** A person is not followed from one camera to another. Use a camera
+  that sees the shelves, the counter and the exit together, or expect misses.
+- **It has only been tested on the cartoon demo video and one test photo**, not on real shop
+  footage. Expect to tune the settings in a real shop.
+
+## Install
+
+Needs Python 3.9 or newer on Windows, Linux or macOS.
+
+```
+pip install -r requirements.txt
+```
+
+The person detector (`models/yolox_tiny.onnx`, 20 MB) is included. If it is missing, run
+`python download_models.py` once while online. After that no internet is needed.
+
+## Try the demo first
+
+```
+python -m shopguard.demo
+python -m shopguard --config demo/config.yaml
+```
+
+Open `http://localhost:8080`. Within a minute you should see two alerts: one walk-out and one
+no-bill. The first cartoon customer pays and causes no alert.
+
+## Use it with real cameras
+
+1. Copy `config.example.yaml` to `config.yaml`.
+2. Put your camera addresses in it. Most recorders (DVR/NVR) give each camera an RTSP address
+   such as `rtsp://user:password@192.168.1.10:554/...`. The recorder's manual lists the exact form.
+3. Start it: `python -m shopguard --config config.yaml`
+4. Open `http://<computer-address>:8080` from a phone or PC on the shop network.
+5. Click **Set up zones**. For each camera draw, on the floor where people stand:
+   - one or more **shelf** zones,
+   - the **billing** zone in front of the counter,
+   - the **exit** zone at the door.
+6. Press Save. The zones are active at once.
+
+Set a password in `config.yaml` (`web: password:`) so only you can open the page.
+
+## Bill times (for the no-bill rule)
+
+Turn it on with `rules: use_bills: true`. Then give ShopGuard the time of each bill in either way:
+
+- **File:** have the billing software append lines to `data/bills.csv`:
+
+  ```
+  time,items
+  2026-12-27T10:15:30,3
+  ```
+
+- **Local call:** after each bill, send `POST http://<computer>:8080/api/bill` with `{"items": 3}`.
+
+## Settings that matter
+
+| Setting | Meaning |
+|---|---|
+| `process_fps` | Pictures per second that are analysed. 5 is enough for walking people. |
+| `detector.conf` | How sure the detector must be. Raise it if it sees people who are not there. |
+| `rules.min_shelf_seconds` | How long someone must stand in a shelf zone to count as "at a shelf". |
+| `rules.min_billing_seconds` | How long someone must stand at the counter to count as "paid". |
+| `clip.before_seconds` / `after_seconds` | Length of the clip around the alert. |
+| `retention_days` | Alerts and clips older than this are deleted. |
+
+## Speed
+
+On the 2-core test machine the detector took about 40 ms per picture. At 5 pictures a second
+that suggests a few cameras per ordinary PC, but this has not been measured with real streams.
+When nothing moves the detector is skipped.
+
+## Roadmap
+
+1. Test and tune on real shop footage. Record the false-alarm rate per day.
+2. Pick counting with a hand detector or pose model, then the full "picked vs billed" match.
+3. Follow one person across several cameras.
+4. Start on boot as a service; installer for a mini PC.
+
+## Files
+
+```
+shopguard/detector.py   person detectors (YOLOX, HOG, motion)
+shopguard/tracker.py    keeps the same number on the same person
+shopguard/zones.py      shelf / billing / exit areas
+shopguard/logic.py      the alert rules and bill times
+shopguard/pipeline.py   one worker per camera, clip recording
+shopguard/store.py      alerts database and clips
+shopguard/web.py        dashboard and zone editor
+shopguard/demo.py       cartoon demo video
+```
+
+## Privacy and law
+
+Video of customers is personal data. Before using this in a real shop, put up a clear notice
+that CCTV with automated analysis is in use, keep the retention period short, and check the
+rules that apply where you are (in India, the DPDP Act and Rules).
+
+## Licences of what is included
+
+- YOLOX model and architecture: Apache-2.0, by Megvii (https://github.com/Megvii-BaseDetection/YOLOX).
+- OpenCV, ONNX Runtime, NumPy, PyYAML: their own permissive licences.
+- This project's own code has no licence file yet. Add the one you want before publishing.
