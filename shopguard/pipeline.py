@@ -37,6 +37,7 @@ class Camera(threading.Thread):
         self.pending, self.prev, self.last_t = [], None, None
         self.latest = self.latest_raw = None
         self.status, self.done, self.frames, self.alerts = "starting", False, 0, 0
+        self.rate, self._rate_t, self._rate_n = 0.0, time.time(), 0     # pictures analysed per second
 
     # ---- reading ----
     def _open(self):
@@ -113,6 +114,11 @@ class Camera(threading.Thread):
         jpg = cv2.imencode(".jpg", self._draw(frame, tracks), [cv2.IMWRITE_JPEG_QUALITY, 75])[1].tobytes()
         self.latest = jpg
         self.frames += 1
+        self._rate_n += 1
+        now = time.time()
+        if now - self._rate_t >= 3.0:
+            self.rate = self._rate_n / (now - self._rate_t)
+            self._rate_t, self._rate_n = now, 0
         for p in self.pending:
             p["frames"].append(jpg)
         self.buf.append(jpg)

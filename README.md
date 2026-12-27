@@ -8,7 +8,7 @@ paying. No internet is needed after installation and no video leaves the shop.
 
 It never decides that someone is a thief. It shows a clip and the owner decides.
 
-## What it does today (version 0.3)
+## What it does today (version 0.4)
 
 | Rule | When it fires | Needs |
 |---|---|---|
@@ -170,6 +170,25 @@ alert fires.
 | `rules.pick_tolerance` | How many more picks than billed items are allowed before an alert. Raise it to get fewer under-billed alerts. |
 | `clip.before_seconds` / `after_seconds` | Length of the clip around the alert. |
 | `retention_days` | Alerts and clips older than this are deleted. |
+
+## Many cameras, big sites and GPU
+
+There is no limit on the number of cameras or recordings in the software. Add as many entries
+under `cameras:` as you need. What limits a site is the computer.
+
+- **One model for all cameras.** The person detector is loaded once and shared, so memory does
+  not grow with the number of cameras.
+- **Watch the rate.** Under each live picture the page shows how many pictures per second are
+  being analysed, for example `4.9/s · CPU`. It turns orange when it drops well below
+  `process_fps`. That means the computer is full: use fewer cameras per machine, lower
+  `process_fps` or `max_width`, or use a GPU.
+- **GPU.** `detector: device: auto` uses a GPU when the installed ONNX Runtime supports one.
+  Replace the `onnxruntime` package with `onnxruntime-gpu` (NVIDIA, needs CUDA) or
+  `onnxruntime-directml` (any modern GPU on Windows). The ready-made builds are CPU-only; for a
+  GPU run from source. GPU use is untested so far.
+- **Large shops and warehouses.** Split the cameras over several computers, each running its own
+  ShopGuard. There is no shared view across machines yet, and a person is still not followed from
+  one camera to the next.
 
 ## Speed
 

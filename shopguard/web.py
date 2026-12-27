@@ -36,7 +36,7 @@ INDEX = """<!doctype html><meta charset=utf-8><meta name=viewport content="width
 <script>
 const $=s=>document.querySelector(s);let seen='';
 async function live(){const s=await (await fetch('/api/status')).json();
- $('#live').innerHTML=s.cameras.map(c=>`<div class=card><img src="/snapshot/${encodeURIComponent(c.name)}.jpg?${Date.now()}"><div class=row><b>${c.name}</b><span class=dim>${c.status}</span></div></div>`).join('')||'<p class=dim>No live cameras.</p>';
+ $('#live').innerHTML=s.cameras.map(c=>`<div class=card><img src="/snapshot/${encodeURIComponent(c.name)}.jpg?${Date.now()}"><div class=row><b>${c.name}</b><span class=dim>${c.status}</span>${c.status==='running'?`<span class="${c.rate<c.target*0.7?'bad':'dim'}" title="pictures analysed per second, target ${c.target}">${c.rate}/s · ${c.device}</span>`:''}</div></div>`).join('')||'<p class=dim>No live cameras.</p>';
  $('#labels').innerHTML=s.zone_sources.map(n=>`<option value="${n}">`).join('');
  const T={'needs zones':r=>`<span class=bad>needs zones</span><a href="/zones?cam=${encodeURIComponent(r.label)}">Draw zones</a><button onclick="startRec(${r.id})">Start check</button>`,
   queued:r=>'<span class=dim>waiting</span>',running:r=>`<span class=ok>checking ${Math.round(r.progress*100)}%%</span>`,
@@ -134,7 +134,8 @@ def make_server(app):
             if p == "/zones":
                 return self._send(200, ZONES % CSS, "text/html; charset=utf-8")
             if p == "/api/status":
-                return self._send(200, {"cameras": [{"name": c.name_, "status": c.status, "frames": c.frames,
+                return self._send(200, {"cameras": [{"name": c.name_, "status": c.status, "frames": c.frames, "rate": round(c.rate, 1),
+                                                     "target": c.fps, "device": c.detector.device,
                                                      "alerts": c.alerts} for c in app.cameras.values()],
                                         "recordings": app.recordings.status(),
                                         "zone_sources": sorted(set(app.cameras) | set(app.snapshots))})

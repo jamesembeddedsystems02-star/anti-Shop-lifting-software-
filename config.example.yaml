@@ -11,7 +11,8 @@ detector:
   type: yolox             # yolox (recommended) | hog (no model file) | motion (demo only)
   model: models/yolox_tiny.onnx
   conf: 0.4
-  threads: 2
+  device: auto            # auto = GPU when one is usable, else CPU | gpu | cpu
+  threads: 0              # CPU threads for the detector. 0 = use all cores
 
 rules:
   min_shelf_seconds: 2.0

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shopguard"
-version = "0.3.0"
+version = "0.4.0"
 description = "Offline shop theft alerts from existing CCTV cameras"
 readme = "README.md"
 requires-python = ">=3.9"

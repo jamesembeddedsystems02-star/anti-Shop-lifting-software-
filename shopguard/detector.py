@@ -6,18 +6,41 @@ motion - Background subtraction. Finds anything that moves. For the demo video a
 
 Each detector returns a list of (x1, y1, x2, y2, score) boxes in pixels.
 """
+import threading
+
 import cv2
 import numpy as np
+
+
+# GPU back ends of ONNX Runtime, best first. Which ones exist depends on the installed package:
+#   onnxruntime-gpu       -> CUDA / TensorRT (NVIDIA)
+#   onnxruntime-directml  -> DirectML (any modern GPU on Windows)
+#   onnxruntime-openvino  -> OpenVINO (Intel CPU / integrated GPU)
+#   onnxruntime on macOS  -> CoreML
+GPU_NAMES = {"CUDAExecutionProvider": "GPU (NVIDIA CUDA)", "DmlExecutionProvider": "GPU (DirectML)",
+             "CoreMLExecutionProvider": "GPU (CoreML)", "OpenVINOExecutionProvider": "OpenVINO"}
+
+
+def pick_providers(available, device):
+    """device: auto (GPU if one is usable, else CPU) | gpu (same, but warn when none) | cpu."""
+    device = str(device or "auto").lower()
+    gpu = [p for p in GPU_NAMES if p in available] if device != "cpu" else []
+    if device == "gpu" and not gpu:
+        print("detector.device is 'gpu' but this ONNX Runtime has no GPU support; using the CPU. "
+              "Install onnxruntime-gpu (NVIDIA) or onnxruntime-directml (Windows).", flush=True)
+    return gpu + ["CPUExecutionProvider"], (GPU_NAMES[gpu[0]] if gpu else "CPU")
 
 
 class YoloxDetector:
     always = False
 
-    def __init__(self, model, conf=0.4, nms=0.45, threads=2):
+    def __init__(self, model, conf=0.4, nms=0.45, threads=0, device="auto"):
         import onnxruntime as ort
         so = ort.SessionOptions()
-        so.intra_op_num_threads = int(threads)
-        self.sess = ort.InferenceSession(model, so, providers=["CPUExecutionProvider"])
+        so.intra_op_num_threads = int(threads)          # 0 = let ONNX Runtime use all cores
+        providers, self.device = pick_providers(ort.get_available_providers(), device)
+        self.sess = ort.InferenceSession(model, so, providers=providers)
+        self.device = GPU_NAMES.get(self.sess.get_providers()[0], "CPU")
         inp = self.sess.get_inputs()[0]
         self.name = inp.name
         self.size = int(inp.shape[2]) if isinstance(inp.shape[2], int) else 416
@@ -58,6 +81,7 @@ class YoloxDetector:
 
 class HogDetector:
     always = False
+    device = "CPU"
 
     def __init__(self, **_):
         self.hog = cv2.HOGDescriptor()
@@ -70,6 +94,7 @@ class HogDetector:
 
 
 class MotionDetector:
+    device = "CPU"
     always = True          # background model needs every frame
 
     def __init__(self, min_area=0.004, **_):
@@ -92,12 +117,24 @@ class MotionDetector:
         return res
 
 
+_shared = {}
+_shared_lock = threading.Lock()
+
+
 def make_detector(cfg):
+    """One YOLOX session is shared by every camera: ONNX Runtime allows concurrent calls, so the
+    model is loaded once however many cameras there are. Detectors that keep per-camera state
+    (hog, motion) are made fresh for each camera."""
     cfg = dict(cfg or {})
     kind = cfg.pop("type", "yolox")
     if kind == "yolox":
-        return YoloxDetector(cfg.get("model", "models/yolox_tiny.onnx"), cfg.get("conf", 0.4),
-                             cfg.get("nms", 0.45), cfg.get("threads", 2))
+        key = repr(sorted(cfg.items()))
+        with _shared_lock:
+            if key not in _shared:
+                _shared[key] = YoloxDetector(cfg.get("model", "models/yolox_tiny.onnx"), cfg.get("conf", 0.4),
+                                             cfg.get("nms", 0.45), cfg.get("threads", 0), cfg.get("device", "auto"))
+                print("Person detector running on: %s" % _shared[key].device, flush=True)
+            return _shared[key]
     if kind == "hog":
         return HogDetector()
     if kind == "motion":
