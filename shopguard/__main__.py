@@ -7,6 +7,7 @@ import time
 
 import yaml
 
+from . import __version__
 from .logic import Bills
 from .pipeline import Camera
 from .store import Store
@@ -31,10 +32,22 @@ class App:
 
 def main():
     ap = argparse.ArgumentParser(description="ShopGuard: offline shop theft alerts from CCTV")
-    ap.add_argument("--config", default="config.yaml")
+    ap.add_argument("--config", default=None, help="settings file (default: config.yaml)")
+    ap.add_argument("--demo", action="store_true", help="make the cartoon demo video and run it")
     ap.add_argument("--exit-when-done", action="store_true", help="stop after video files finish (for tests)")
     ap.add_argument("--no-web", action="store_true")
+    ap.add_argument("--version", action="version", version="ShopGuard " + __version__)
     args = ap.parse_args()
+    if args.config is None and not args.demo:
+        if os.path.exists("config.yaml"):
+            args.config = "config.yaml"
+        else:
+            print("No config.yaml found here, so the cartoon demo will run. See README.md for real cameras.", flush=True)
+            args.demo = True
+    if args.demo:
+        from .demo import main as make_demo
+        make_demo("demo")
+        args.config = os.path.join("demo", "config.yaml")
     with open(args.config) as f:
         cfg = yaml.safe_load(f) or {}
     app = App(cfg)

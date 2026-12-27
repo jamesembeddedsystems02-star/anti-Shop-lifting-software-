@@ -3,3 +3,7 @@ __pycache__/
 data/
 demo/
 config.yaml
+build/
+dist/
+*.spec
+*.egg-info/

@@ -31,7 +31,17 @@ Also included:
 - **It has only been tested on the cartoon demo video and one test photo**, not on real shop
   footage. Expect to tune the settings in a real shop.
 
-## Install
+## Download a ready-made build
+
+The [Releases page](../../releases) has builds that need no Python:
+
+- `ShopGuard-windows.zip`: unzip, then double-click `ShopGuard.exe`.
+- `ShopGuard-linux.tar.gz`: unpack, then run `./ShopGuard`.
+
+With no `config.yaml` in the folder it runs the cartoon demo. Open `http://localhost:8080`.
+To use real cameras, copy `config.example.yaml` to `config.yaml` in the same folder and edit it.
+
+## Install from source
 
 Needs Python 3.9 or newer on Windows, Linux or macOS.
 

@@ -1,0 +1,66 @@
+name: Build and release
+
+# Runs when a version tag such as v0.1.0 is pushed.
+# Builds a no-Python-needed ShopGuard for Windows and Linux, tests it on the demo video,
+# and attaches the builds to the GitHub release for that tag.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            asset: ShopGuard-windows.zip
+          - os: ubuntu-22.04
+            asset: ShopGuard-linux.tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: pip install -r requirements.txt pyinstaller
+      - name: Build
+        run: pyinstaller --noconfirm --name ShopGuard --collect-all onnxruntime run_shopguard.py
+      - name: Add model, example config and README
+        shell: bash
+        run: |
+          mkdir -p dist/ShopGuard/models
+          cp models/yolox_tiny.onnx dist/ShopGuard/models/
+          cp config.example.yaml README.md dist/ShopGuard/
+      - name: Test the build on the demo video
+        shell: bash
+        working-directory: dist/ShopGuard
+        run: |
+          ./ShopGuard --demo --no-web --exit-when-done | tee run.log
+          grep -q "Alerts: 2" run.log
+          rm -rf demo run.log
+      - name: Pack (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path dist/ShopGuard -DestinationPath ${{ matrix.asset }}
+      - name: Pack (Linux)
+        if: runner.os == 'Linux'
+        run: tar -czf ${{ matrix.asset }} -C dist ShopGuard
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "ShopGuard $GITHUB_REF_NAME" --notes "Automated build."
+          gh release upload "$GITHUB_REF_NAME" "${{ matrix.asset }}" --clobber
