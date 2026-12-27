@@ -1,4 +1,5 @@
-"""Zones are polygons drawn on the camera picture: shelf areas, the billing counter, the exit.
+"""Zones are polygons drawn on the camera picture: shelf areas (the floor where people stand),
+products areas (the front of the shelf, where hands reach), the billing counter, the exit.
 
 Points are stored as fractions of the picture (0..1), so they survive a change of resolution.
 """
@@ -9,7 +10,7 @@ import threading
 import cv2
 import numpy as np
 
-KINDS = ("shelf", "billing", "exit")
+KINDS = ("shelf", "products", "billing", "exit")
 
 
 class ZoneStore:

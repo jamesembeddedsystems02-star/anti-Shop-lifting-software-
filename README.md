@@ -8,25 +8,32 @@ paying. No internet is needed after installation and no video leaves the shop.
 
 It never decides that someone is a thief. It shows a clip and the owner decides.
 
-## What it does today (version 0.2)
+## What it does today (version 0.3)
 
 | Rule | When it fires | Needs |
 |---|---|---|
 | **walk-out** | A person stood at a shelf, did not stop at the billing counter, and reached the exit | Cameras only |
 | **no-bill** | A person stood at a shelf and at the counter, but the billing system recorded no bill around that time | Cameras + bill times |
+| **under-billed** | The person's bill has fewer items than the picks counted for them, for example "5 picks seen, 3 items billed" | Cameras + bill times + a products zone |
 
 Also included:
 
 - A web page on the shop network: live view, alerts with clips, "Real theft" / "False alarm" buttons.
 - **Check a recording**: upload a past video on the web page and get alerts for it.
+- **Pick counting**: a box and a number on every person, a count of how many times each one reached
+  into the shelf ("P3 picks:2"), and a yellow box where each pick happened.
 - A zone editor in the browser: click the shelf, billing and exit areas on the camera picture.
 - Automatic reconnect when a camera drops, and automatic deletion of old clips.
 - A cartoon demo video, so you can see it work before connecting a camera.
 
 ## What it does not do yet
 
-- **It does not count items.** Comparing "5 picked, 3 billed" needs a hand or pose model watching
-  the shelves. That is the next step (see Roadmap).
+- **Pick counting is a motion heuristic, not object recognition.** It counts reaches into the
+  products zone. It does not know what was taken. Putting an item back counts as a pick, two items
+  in one reach count as one, and a hand hidden behind the body or another person is missed. From
+  corner cameras expect miscounts. Treat "5 picks, 3 billed" as a reason to look at the clip.
+- **One bill belongs to one person.** Two people paying together on one bill will raise a no-bill
+  alert for the second person.
 - **Each camera works alone.** A person is not followed from one camera to another. Use a camera
   that sees the shelves, the counter and the exit together, or expect misses.
 - **It has only been tested on the cartoon demo video and one test photo**, not on real shop
@@ -60,8 +67,14 @@ python -m shopguard.demo
 python -m shopguard --config demo/config.yaml
 ```
 
-Open `http://localhost:8080`. Within a minute you should see two alerts: one walk-out and one
-no-bill. The first cartoon customer pays and causes no alert.
+Open `http://localhost:8080`. The cartoon video runs for 90 seconds with four customers:
+
+| Customer | What happens | Expected |
+|---|---|---|
+| 1 | 3 picks, pays for 3 items | no alert |
+| 2 | 2 picks, walks straight out | walk-out alert |
+| 3 | 2 picks, stands at the counter, no bill | no-bill alert |
+| 4 | 5 picks, pays for 3 items | under-billed alert: "5 picks seen, 3 items billed" |
 
 ## Use it with real cameras
 
@@ -74,6 +87,9 @@ no-bill. The first cartoon customer pays and causes no alert.
    - one or more **shelf** zones,
    - the **billing** zone in front of the counter,
    - the **exit** zone at the door.
+
+   To count picks, also draw a **products** zone over the front of each shelf, where the goods
+   are and hands reach in. Keep it off the floor where people walk.
 6. Press Save. The zones are active at once.
 
 Set a password in `config.yaml` (`web: password:`) so only you can open the page.
@@ -93,13 +109,16 @@ from the recording, save, then press **Start check**.
 Alerts from a recording appear in the Alerts list with the position in the video, for example
 "At 12:34 in the recording". Notes:
 
-- Recordings are checked with the walk-out rule only. Bill times cannot be lined up with a recording yet.
+- Without bills, a recording is checked with the walk-out rule, and picks are still counted and shown.
+- To compare picks with bills, also choose a **bills CSV** for that video before uploading: one line
+  per bill, `time,items`, with the time counted from the start of the video (`12:34,3` or `754,3`).
+  The no-bill and under-billed rules are then used for that recording.
 - The file must be a format OpenCV can read, such as MP4, AVI or MKV. Many recorders export their own
   format; convert those to MP4 first.
 - Recordings are checked one at a time. The uploaded video is deleted after the check
   (`keep_uploads: true` keeps it). Alert clips are kept.
 
-## Bill times (for the no-bill rule)
+## Bill times (for the no-bill and under-billed rules)
 
 Turn it on with `rules: use_bills: true`. Then give ShopGuard the time of each bill in either way:
 
@@ -112,6 +131,11 @@ Turn it on with `rules: use_bills: true`. Then give ShopGuard the time of each b
 
 - **Local call:** after each bill, send `POST http://<computer>:8080/api/bill` with `{"items": 3}`.
 
+For live cameras the time must be a full date and time (or left out in the local call, which means
+"now"). Each bill is matched to the person who stood at the counter closest to that time, within
+`bill_window_seconds`. If the bill has fewer items than that person's picks, the under-billed
+alert fires.
+
 ## Settings that matter
 
 | Setting | Meaning |
@@ -120,6 +144,10 @@ Turn it on with `rules: use_bills: true`. Then give ShopGuard the time of each b
 | `detector.conf` | How sure the detector must be. Raise it if it sees people who are not there. |
 | `rules.min_shelf_seconds` | How long someone must stand in a shelf zone to count as "at a shelf". |
 | `rules.min_billing_seconds` | How long someone must stand at the counter to count as "paid". |
+| `rules.count_picks` | Count reaches into products zones. |
+| `rules.pick_min_motion` | How much of the picture must move to count as a reach. Raise it if picks are counted when nobody reaches. |
+| `rules.pick_gap_seconds` | Quiet time that separates one pick from the next. |
+| `rules.pick_tolerance` | How many more picks than billed items are allowed before an alert. Raise it to get fewer under-billed alerts. |
 | `clip.before_seconds` / `after_seconds` | Length of the clip around the alert. |
 | `retention_days` | Alerts and clips older than this are deleted. |
 
@@ -132,7 +160,7 @@ When nothing moves the detector is skipped.
 ## Roadmap
 
 1. Test and tune on real shop footage. Record the false-alarm rate per day.
-2. Pick counting with a hand detector or pose model, then the full "picked vs billed" match.
+2. Replace the motion-based pick counting with a hand detector or pose model, and recognise the product taken.
 3. Follow one person across several cameras.
 4. Start on boot as a service; installer for a mini PC.
 
@@ -144,6 +172,7 @@ shopguard/tracker.py    keeps the same number on the same person
 shopguard/zones.py      shelf / billing / exit areas
 shopguard/logic.py      the alert rules and bill times
 shopguard/pipeline.py   one worker per camera, clip recording
+shopguard/picks.py      counts reaches into the shelf per person
 shopguard/store.py      alerts database and clips
 shopguard/recordings.py upload and check past recordings
 shopguard/web.py        dashboard and zone editor

@@ -2,7 +2,9 @@
 
 Each recording is tied to a "camera name". The zones drawn for that name are used. If no zones
 exist for it yet, a picture from the recording is offered in the zone editor so they can be drawn.
-Recordings are analysed one at a time, as fast as the computer allows, with the walk-out rule.
+Recordings are analysed one at a time, as fast as the computer allows. Without bills the walk-out
+rule is used. With a bills CSV for the recording (time,items; time counted from the start of the
+video) the no-bill and under-billed rules are used too.
 The uploaded video is deleted after the check unless keep_uploads is true; alert clips are kept.
 """
 import os
@@ -13,6 +15,7 @@ import time
 
 import cv2
 
+from .logic import Bills
 from .pipeline import Camera
 
 
@@ -28,6 +31,7 @@ class Recordings:
                 pass
         self.keep = bool(app.cfg.get("keep_uploads", False))
         self.items, self.lock, self.q, self.next = [], threading.Lock(), queue.Queue(), 1
+        self.bill_sets = {}                            # token -> bill rows waiting for their video
         threading.Thread(target=self._run, daemon=True).start()
 
     @staticmethod
@@ -50,10 +54,22 @@ class Recordings:
         cap.release()
         return frame
 
+    def put_bills(self, rows):
+        with self.lock:
+            token = "b%d" % int(time.time() * 1000000)
+            self.bill_sets[token] = rows
+            for old in list(self.bill_sets)[:-20]:     # forget sets that were never used
+                self.bill_sets.pop(old, None)
+        return token
+
+    def take_bills(self, token):
+        with self.lock:
+            return self.bill_sets.pop(token, None)
+
     def ready(self, label):
         return {"shelf", "exit"} <= {kind for _, kind, _ in self.app.zones.get(label)}
 
-    def add(self, path, filename, label):
+    def add(self, path, filename, label, bills=None):
         frame = self._picture(path)
         if frame is None:
             os.remove(path)
@@ -66,7 +82,7 @@ class Recordings:
             self.app.snapshots[label] = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
         with self.lock:
             item = {"id": self.next, "file": self.safe_name(filename), "label": label, "path": path,
-                    "state": "needs zones", "cam": None}
+                    "state": "needs zones", "cam": None, "bills": list(bills or [])}
             self.next += 1
             self.items.append(item)
         if self.ready(label):
@@ -90,7 +106,8 @@ class Recordings:
             item = self.q.get()
             cam = Camera({"name": "recording: " + item["file"], "source": item["path"], "realtime": False,
                           "zones_from": item["label"], "recording": True,
-                          "rules_override": {"use_bills": False}}, self.app)
+                          "bills": Bills(rows=item["bills"]),
+                          "rules_override": {"use_bills": bool(item["bills"])}}, self.app)
             item["cam"], item["state"] = cam, "running"
             cam.start()
             cam.join()
@@ -106,7 +123,7 @@ class Recordings:
         cam = i["cam"]
         return {"id": i["id"], "file": i["file"], "label": i["label"], "state": i["state"],
                 "progress": 1.0 if i["state"] == "done" else (cam.progress if cam else 0.0),
-                "alerts": cam.alerts if cam else 0}
+                "alerts": cam.alerts if cam else 0, "bills": len(i["bills"])}
 
     def status(self):
         with self.lock:

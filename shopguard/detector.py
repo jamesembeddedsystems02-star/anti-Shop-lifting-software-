@@ -78,7 +78,7 @@ class MotionDetector:
         self.kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
 
     def detect(self, frame):
-        mask = self.bg.apply(frame, learningRate=0.002)
+        mask = self.bg.apply(frame, learningRate=0.0003)   # slow, so a person standing still stays visible
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, self.kernel)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, self.kernel)
         cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)

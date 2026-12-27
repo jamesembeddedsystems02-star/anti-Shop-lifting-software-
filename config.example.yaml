@@ -16,8 +16,12 @@ detector:
 rules:
   min_shelf_seconds: 2.0
   min_billing_seconds: 2.0
-  use_bills: false        # true = also alert when someone stood at billing but no bill was recorded
-  bill_window_seconds: 60
+  use_bills: false        # true = use bill times: no-bill and under-billed alerts
+  bill_window_seconds: 60 # a bill this close to the time at the counter belongs to that person
+  count_picks: true       # count reaches into "products" zones (motion heuristic, see README)
+  pick_min_motion: 0.0002 # share of the picture that must move to count as a reach
+  pick_gap_seconds: 0.8   # quiet time that separates one pick from the next
+  pick_tolerance: 0       # allow this many more picks than billed items before alerting
 
 clip:
   before_seconds: 8

@@ -8,9 +8,10 @@ import cv2
 
 from .detector import make_detector
 from .logic import Rules
+from .picks import PickCounter
 from .tracker import Tracker
 
-COLORS = {"shelf": (255, 160, 60), "billing": (90, 200, 90), "exit": (60, 140, 255)}
+COLORS = {"shelf": (255, 160, 60), "products": (200, 80, 200), "billing": (90, 200, 90), "exit": (60, 140, 255)}
 
 
 class Camera(threading.Thread):
@@ -30,7 +31,8 @@ class Camera(threading.Thread):
         self.zone_cam = str(cfg.get("zones_from", self.name_))      # whose zones to use
         self.recording = bool(cfg.get("recording", False))
         rules_cfg = dict(app.cfg.get("rules") or {}, **(cfg.get("rules_override") or {}))
-        self.rules = Rules(self.zone_cam, app.zones, app.bills, rules_cfg)
+        self.rules = Rules(self.zone_cam, app.zones, cfg.get("bills") or app.bills, rules_cfg)
+        self.picks = PickCounter(self.zone_cam, app.zones, rules_cfg)
         self.progress, self.failed = 0.0, False
         self.pending, self.prev, self.last_t = [], None, None
         self.latest = self.latest_raw = None
@@ -105,6 +107,7 @@ class Camera(threading.Thread):
         dt = 0.0 if self.last_t is None else min(1.0, max(0.0, t - self.last_t))
         self.last_t = t
         alerts = self.rules.update(tracks, t, dt, frame.shape)
+        self.picks.update(frame, tracks, t, self.rules.people)
         if self.frames % 10 == 0:
             self.latest_raw = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
         jpg = cv2.imencode(".jpg", self._draw(frame, tracks), [cv2.IMWRITE_JPEG_QUALITY, 75])[1].tobytes()
@@ -144,6 +147,13 @@ class Camera(threading.Thread):
             col = (0, 0, 255) if bad else (255, 200, 0)
             x1, y1, x2, y2 = [int(v) for v in tr.box]
             cv2.rectangle(img, (x1, y1), (x2, y2), col, 3 if bad else 2)
-            cv2.putText(img, "P%d%s" % (tr.id, " CHECK" if bad else ""), (x1, max(14, y1 - 6)),
+            label = "P%d" % tr.id
+            person = self.rules.people.get(tr.id)
+            if self.picks.active and person is not None:
+                label += " picks:%d" % person.picks
+            cv2.putText(img, label + (" CHECK" if bad else ""), (x1, max(14, y1 - 6)),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, col, 2)
+        for (bx1, by1, bx2, by2), n, _ in self.picks.boxes.values():      # where each pick happened
+            cv2.rectangle(img, (bx1 - 3, by1 - 3), (bx2 + 3, by2 + 3), (0, 255, 255), 2)
+            cv2.putText(img, "pick %d" % n, (bx2 + 8, by1 + 12), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 2)
         return img

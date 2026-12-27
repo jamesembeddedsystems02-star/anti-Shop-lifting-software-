@@ -43,7 +43,7 @@ jobs:
         working-directory: dist/ShopGuard
         run: |
           ./ShopGuard --demo --no-web --exit-when-done | tee run.log
-          grep -q "Alerts: 2" run.log
+          grep -q "Alerts: 3" run.log
           rm -rf demo run.log
       - name: Pack (Windows)
         if: runner.os == 'Windows'

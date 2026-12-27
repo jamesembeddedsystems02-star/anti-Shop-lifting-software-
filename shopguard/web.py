@@ -9,6 +9,8 @@ import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from .logic import Bills
+
 CSS = """body{margin:0;font:16px/1.5 system-ui,Arial,sans-serif;background:#11131c;color:#e8eafa}
 header{display:flex;gap:16px;align-items:center;padding:12px 18px;background:#191c2b;flex-wrap:wrap}
 header b{font-size:18px}a{color:#9aa0ff}main{padding:18px;max-width:1100px;margin:auto}
@@ -27,7 +29,8 @@ INDEX = """<!doctype html><meta charset=utf-8><meta name=viewport content="width
 <div class=row><input type=file id=recfile accept="video/*,.dav,.h264,.264,.mkv,.avi">
 <input id=reclabel list=labels maxlength=40 placeholder="Camera name, e.g. counter"><datalist id=labels></datalist>
 <button id=recgo class=on>Upload and check</button><span id=recmsg class=dim></span></div>
-<div class=dim style="margin-top:6px">Upload a past video from your recorder. Use the same camera name for videos from the same camera, so its zones are reused. The video stays on this machine and is deleted after the check.</div>
+<div class=row><label class=dim for=recbills>Bills for this video (optional CSV):</label><input type=file id=recbills accept=".csv,text/csv,text/plain"></div>
+<div class=dim style="margin-top:6px">Upload a past video from your recorder. Use the same camera name for videos from the same camera, so its zones are reused. The video stays on this machine and is deleted after the check. To compare picks with bills, add a CSV with one line per bill: <b>time,items</b>, where time is counted from the start of the video (for example 12:34,3).</div>
 <div id=recs></div></div>
 <h2>Alerts</h2><div class=grid id=alerts></div></main>
 <script>
@@ -38,10 +41,11 @@ async function live(){const s=await (await fetch('/api/status')).json();
  const T={'needs zones':r=>`<span class=bad>needs zones</span><a href="/zones?cam=${encodeURIComponent(r.label)}">Draw zones</a><button onclick="startRec(${r.id})">Start check</button>`,
   queued:r=>'<span class=dim>waiting</span>',running:r=>`<span class=ok>checking ${Math.round(r.progress*100)}%%</span>`,
   done:r=>`<span class=ok>done</span><span>${r.alerts} alert${r.alerts===1?'':'s'}</span>`,failed:r=>'<span class=bad>could not be read</span>'};
- $('#recs').innerHTML=s.recordings.map(r=>`<div class=row><b>${r.file}</b><span class=dim>${r.label}</span>${T[r.state](r)}</div>`).join('')}
+ $('#recs').innerHTML=s.recordings.map(r=>`<div class=row><b>${r.file}</b><span class=dim>${r.label}${r.bills?' &middot; '+r.bills+' bill'+(r.bills===1?'':'s'):''}</span>${T[r.state](r)}</div>`).join('')}
 async function startRec(id){const r=await fetch('/api/recording/start',{method:'POST',body:JSON.stringify({id})});if(!r.ok)$('#recmsg').textContent='Draw a shelf zone and an exit zone for this camera name first.';live()}
-$('#recgo').onclick=()=>{const f=$('#recfile').files[0],l=$('#reclabel').value.trim();if(!f||!l){$('#recmsg').textContent='Choose a video file and type a camera name.';return}
- const x=new XMLHttpRequest();x.open('POST','/api/upload?label='+encodeURIComponent(l)+'&name='+encodeURIComponent(f.name));
+$('#recgo').onclick=async()=>{const f=$('#recfile').files[0],l=$('#reclabel').value.trim(),b=$('#recbills').files[0];if(!f||!l){$('#recmsg').textContent='Choose a video file and type a camera name.';return}
+ let tok='';if(b){const r=await fetch('/api/bills_csv',{method:'POST',body:b});const j=await r.json().catch(()=>({}));if(!r.ok){$('#recmsg').textContent=j.error||'The bills file could not be read.';return}tok='&bills='+encodeURIComponent(j.token)}
+ const x=new XMLHttpRequest();x.open('POST','/api/upload?label='+encodeURIComponent(l)+'&name='+encodeURIComponent(f.name)+tok);
  x.upload.onprogress=e=>{$('#recmsg').textContent='Uploading '+Math.round(e.loaded/e.total*100)+'%%'};
  x.onload=()=>{let r={};try{r=JSON.parse(x.responseText)}catch(e){}$('#recmsg').textContent=x.status===200?'Uploaded.':(r.error||'Upload failed.');live()};
  x.onerror=()=>{$('#recmsg').textContent='Upload failed.'};x.send(f)};
@@ -58,12 +62,14 @@ live();alerts();setInterval(live,1500);setInterval(alerts,3000);
 ZONES = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>ShopGuard zones</title><style>%s</style>
 <header><b>Set up zones</b><a href="/">Back to alerts</a></header>
-<main><p class=dim>Pick a camera and a zone type, then click the corners of the area on the floor where people stand. Press "Finish zone" after at least three corners. Draw at least one shelf zone, the billing zone and the exit zone, then press Save.</p>
-<div class=row><select id=cam></select><select id=kind><option>shelf<option>billing<option>exit</select>
+<main><p class=dim>Pick a camera and a zone type, then click the corners of the area. Press "Finish zone" after at least three corners, then Save.<br>
+<b>shelf</b>: the floor where people stand at a shelf. <b>billing</b>: the floor in front of the counter. <b>exit</b>: the floor at the door.
+<b>products</b> (optional, for counting picks): the front of the shelf where the goods are and hands reach in. Keep it off the floor where people walk.</p>
+<div class=row><select id=cam></select><select id=kind><option>shelf<option>products<option>billing<option>exit</select>
 <button id=fin>Finish zone</button><button id=undo>Undo point</button><button id=clr>Delete all zones</button><button id=save class=on>Save</button><span id=msg class=ok></span></div>
 <div style="margin-top:12px"><canvas id=cv></canvas></div><div id=list class=dim></div></main>
 <script>
-const $=s=>document.querySelector(s),cv=$('#cv'),g=cv.getContext('2d'),COL={shelf:'#3ca0ff',billing:'#5ac85a',exit:'#ff8c3c'};
+const $=s=>document.querySelector(s),cv=$('#cv'),g=cv.getContext('2d'),COL={shelf:'#3ca0ff',products:'#c850c8',billing:'#5ac85a',exit:'#ff8c3c'};
 let all={},zones=[],cur=[],img=new Image();
 function draw(){if(!img.width)return;cv.width=img.width;cv.height=img.height;g.drawImage(img,0,0);g.lineWidth=3;g.font='16px sans-serif';
  const poly=(p,c,closed)=>{if(!p.length)return;g.strokeStyle=c;g.fillStyle=c+'33';g.beginPath();p.forEach((q,i)=>g[i?'lineTo':'moveTo'](q[0]*cv.width,q[1]*cv.height));if(closed){g.closePath();g.fill()}g.stroke();p.forEach(q=>{g.fillStyle=c;g.fillRect(q[0]*cv.width-4,q[1]*cv.height-4,8,8)})};
@@ -184,16 +190,32 @@ def make_server(app):
             if left:
                 os.remove(path)
                 return self._send(400, {"error": "Upload was cut off."})
+            bills = app.recordings.take_bills((q.get("bills") or [""])[0])
             try:
-                return self._send(200, app.recordings.add(path, name, label))
+                return self._send(200, app.recordings.add(path, name, label, bills))
             except ValueError as e:
                 return self._send(400, {"error": str(e)})
+
+        def _bills_csv(self):
+            """Receive the bills of one recording (CSV text: time,items). Returns a token for /api/upload."""
+            try:
+                n = int(self.headers.get("Content-Length", 0))
+            except ValueError:
+                n = 0
+            if n <= 0 or n > (1 << 20):
+                return self._send(400, {"error": "The bills file is empty or larger than 1 MB."})
+            rows = Bills.parse_csv(self.rfile.read(n).decode("utf-8", "ignore"))
+            if not rows:
+                return self._send(400, {"error": "No bills found. Each line needs: time,items (for example 12:34,3)."})
+            return self._send(200, {"token": app.recordings.put_bills(rows), "rows": len(rows)})
 
         def do_POST(self):
             if not self._auth():
                 return
             if self.path.split("?")[0] == "/api/upload":
                 return self._upload()
+            if self.path.split("?")[0] == "/api/bills_csv":
+                return self._bills_csv()
             try:
                 n = int(self.headers.get("Content-Length", 0))
                 data = json.loads(self.rfile.read(min(n, 1 << 20)) or b"{}")
