@@ -46,6 +46,8 @@ The [Releases page](../../releases) has builds that need no Python:
 - `ShopGuard-windows.zip`: unzip, then double-click `ShopGuard.exe`.
 - `ShopGuard-linux.tar.gz`: unpack, then run `./ShopGuard`.
 
+- `ShopGuard-android.apk`: companion app for the owner's phone (see "Android app" below).
+
 With no `config.yaml` in the folder it runs the cartoon demo. Open `http://localhost:8080`.
 To use real cameras, copy `config.example.yaml` to `config.yaml` in the same folder and edit it.
 
@@ -117,6 +119,19 @@ Alerts from a recording appear in the Alerts list with the position in the video
   format; convert those to MP4 first.
 - Recordings are checked one at a time. The uploaded video is deleted after the check
   (`keep_uploads: true` keeps it). Alert clips are kept.
+
+## Android app
+
+`ShopGuard-android.apk` is a small companion app for the owner's phone. It does not analyse video.
+It connects to the ShopGuard computer on the shop Wi-Fi and shows the same page: live view, alerts
+with clips, zone setup and recording upload.
+
+1. Install the APK. It is a debug build, so Android asks you to allow installing from this source.
+2. Open it and type the address of the ShopGuard computer, for example `192.168.1.20`.
+3. If a password is set in `config.yaml`, the app asks for it.
+
+The menu has **Reload** and **Change address**. The phone must be on the same network as the
+ShopGuard computer. The app has been built but not yet run on a phone. The source is in `android/`.
 
 ## Bill times (for the no-bill and under-billed rules)
 
