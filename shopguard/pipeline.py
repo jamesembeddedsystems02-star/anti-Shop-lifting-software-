@@ -27,7 +27,11 @@ class Camera(threading.Thread):
         self.buf = collections.deque(maxlen=max(1, int(float(clip.get("before_seconds", 8)) * self.fps)))
         self.detector = make_detector(app.cfg.get("detector"))
         self.tracker = Tracker()
-        self.rules = Rules(self.name_, app.zones, app.bills, app.cfg.get("rules"))
+        self.zone_cam = str(cfg.get("zones_from", self.name_))      # whose zones to use
+        self.recording = bool(cfg.get("recording", False))
+        rules_cfg = dict(app.cfg.get("rules") or {}, **(cfg.get("rules_override") or {}))
+        self.rules = Rules(self.zone_cam, app.zones, app.bills, rules_cfg)
+        self.progress, self.failed = 0.0, False
         self.pending, self.prev, self.last_t = [], None, None
         self.latest = self.latest_raw = None
         self.status, self.done, self.frames, self.alerts = "starting", False, 0, 0
@@ -43,6 +47,8 @@ class Camera(threading.Thread):
             if cap.isOpened():
                 self.status = "running"
                 self._loop(cap)
+            elif self.is_file:
+                self.failed = True
             cap.release()
             if self.is_file:
                 break
@@ -56,6 +62,7 @@ class Camera(threading.Thread):
         if not 1 < src_fps < 121:
             src_fps = 25.0
         step, idx, fails, last, t0 = max(1, round(src_fps / self.fps)), 0, 0, 0.0, time.time()
+        total = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) if self.is_file else 0
         while not self.app.stop.is_set():
             if not cap.grab():
                 if self.is_file:
@@ -68,6 +75,8 @@ class Camera(threading.Thread):
             fails = 0
             if self.is_file:
                 idx += 1
+                if total > 0:
+                    self.progress = min(1.0, idx / total)
                 if idx % step:
                     continue
                 t = idx / src_fps
@@ -112,6 +121,10 @@ class Camera(threading.Thread):
         keep = []
         for p in self.pending:
             if force or t >= p["until"]:
+                if self.recording and "at" not in p["alert"]:
+                    at = int(p["alert"]["t"])
+                    p["alert"]["at"] = at
+                    p["alert"]["message"] += " At %d:%02d in the recording." % (at // 60, at % 60)
                 aid = self.app.store.add(self.name_, p["alert"], p["frames"], self.fps)
                 self.alerts += 1
                 print("[ALERT %d] %s: %s" % (aid, self.name_, p["alert"]["message"]), flush=True)
@@ -122,7 +135,7 @@ class Camera(threading.Thread):
     def _draw(self, frame, tracks):
         img = frame.copy()
         h, w = img.shape[:2]
-        for name, kind, poly in self.app.zones.get(self.name_):
+        for name, kind, poly in self.app.zones.get(self.zone_cam):
             pts = (poly * (w, h)).astype("int32")
             cv2.polylines(img, [pts], True, COLORS[kind], 2)
             cv2.putText(img, name, (int(pts[0][0]) + 4, int(pts[0][1]) + 16), cv2.FONT_HERSHEY_SIMPLEX, 0.5, COLORS[kind], 1)

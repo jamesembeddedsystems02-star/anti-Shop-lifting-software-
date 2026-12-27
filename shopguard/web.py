@@ -22,11 +22,29 @@ button.on{background:#9aa0ff;color:#11131c}.bad{color:#ff9a62}.ok{color:#86efac}
 INDEX = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>ShopGuard</title><style>%s</style>
 <header><b>ShopGuard</b><span class=dim>offline &middot; video stays on this machine</span><a href="/zones">Set up zones</a></header>
-<main><h2>Live</h2><div class=grid id=live></div><h2>Alerts</h2><div class=grid id=alerts></div></main>
+<main><h2>Live</h2><div class=grid id=live></div>
+<h2>Check a recording</h2><div class=card>
+<div class=row><input type=file id=recfile accept="video/*,.dav,.h264,.264,.mkv,.avi">
+<input id=reclabel list=labels maxlength=40 placeholder="Camera name, e.g. counter"><datalist id=labels></datalist>
+<button id=recgo class=on>Upload and check</button><span id=recmsg class=dim></span></div>
+<div class=dim style="margin-top:6px">Upload a past video from your recorder. Use the same camera name for videos from the same camera, so its zones are reused. The video stays on this machine and is deleted after the check.</div>
+<div id=recs></div></div>
+<h2>Alerts</h2><div class=grid id=alerts></div></main>
 <script>
 const $=s=>document.querySelector(s);let seen='';
 async function live(){const s=await (await fetch('/api/status')).json();
- $('#live').innerHTML=s.cameras.map(c=>`<div class=card><img src="/snapshot/${encodeURIComponent(c.name)}.jpg?${Date.now()}"><div class=row><b>${c.name}</b><span class=dim>${c.status}</span></div></div>`).join('')||'<p class=dim>No cameras.</p>'}
+ $('#live').innerHTML=s.cameras.map(c=>`<div class=card><img src="/snapshot/${encodeURIComponent(c.name)}.jpg?${Date.now()}"><div class=row><b>${c.name}</b><span class=dim>${c.status}</span></div></div>`).join('')||'<p class=dim>No live cameras.</p>';
+ $('#labels').innerHTML=s.zone_sources.map(n=>`<option value="${n}">`).join('');
+ const T={'needs zones':r=>`<span class=bad>needs zones</span><a href="/zones?cam=${encodeURIComponent(r.label)}">Draw zones</a><button onclick="startRec(${r.id})">Start check</button>`,
+  queued:r=>'<span class=dim>waiting</span>',running:r=>`<span class=ok>checking ${Math.round(r.progress*100)}%%</span>`,
+  done:r=>`<span class=ok>done</span><span>${r.alerts} alert${r.alerts===1?'':'s'}</span>`,failed:r=>'<span class=bad>could not be read</span>'};
+ $('#recs').innerHTML=s.recordings.map(r=>`<div class=row><b>${r.file}</b><span class=dim>${r.label}</span>${T[r.state](r)}</div>`).join('')}
+async function startRec(id){const r=await fetch('/api/recording/start',{method:'POST',body:JSON.stringify({id})});if(!r.ok)$('#recmsg').textContent='Draw a shelf zone and an exit zone for this camera name first.';live()}
+$('#recgo').onclick=()=>{const f=$('#recfile').files[0],l=$('#reclabel').value.trim();if(!f||!l){$('#recmsg').textContent='Choose a video file and type a camera name.';return}
+ const x=new XMLHttpRequest();x.open('POST','/api/upload?label='+encodeURIComponent(l)+'&name='+encodeURIComponent(f.name));
+ x.upload.onprogress=e=>{$('#recmsg').textContent='Uploading '+Math.round(e.loaded/e.total*100)+'%%'};
+ x.onload=()=>{let r={};try{r=JSON.parse(x.responseText)}catch(e){}$('#recmsg').textContent=x.status===200?'Uploaded.':(r.error||'Upload failed.');live()};
+ x.onerror=()=>{$('#recmsg').textContent='Upload failed.'};x.send(f)};
 async function alerts(){const a=await (await fetch('/api/alerts')).json();const key=JSON.stringify(a.map(x=>[x.id,x.verdict]));if(key===seen)return;seen=key;
  $('#alerts').innerHTML=a.map(x=>`<div class=card><img data-id=${x.id} data-n=${x.frames} src="/clips/${x.id}/0.jpg">
  <div class=row><b class=bad>${x.rule}</b><span class=dim>${new Date(x.created*1000).toLocaleString()} &middot; ${x.camera}</span></div>
@@ -57,13 +75,15 @@ $('#fin').onclick=()=>{if(cur.length<3)return;const k=$('#kind').value,n=zones.f
 $('#undo').onclick=()=>{cur.pop();draw()};$('#clr').onclick=()=>{zones=[];cur=[];draw()};$('#cam').onchange=load;$('#kind').onchange=draw;
 $('#save').onclick=async()=>{const c=$('#cam').value;const r=await fetch('/api/zones',{method:'POST',body:JSON.stringify({camera:c,zones})});all[c]=zones.slice();$('#msg').textContent=r.ok?'Saved. Active now.':'Save failed.'};
 (async()=>{const s=await (await fetch('/api/status')).json();all=await (await fetch('/api/zones')).json();
- $('#cam').innerHTML=s.cameras.map(c=>`<option>${c.name}</option>`).join('');load()})();
+ $('#cam').innerHTML=s.zone_sources.map(n=>`<option>${n}</option>`).join('');
+ const want=new URLSearchParams(location.search).get('cam');if(want&&s.zone_sources.includes(want))$('#cam').value=want;load()})();
 </script>"""
 
 
 def make_server(app):
     cfg = app.cfg.get("web", {})
     password = str(cfg.get("password") or "")
+    max_upload = int(float(cfg.get("max_upload_mb", 4096))) << 20
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -109,7 +129,9 @@ def make_server(app):
                 return self._send(200, ZONES % CSS, "text/html; charset=utf-8")
             if p == "/api/status":
                 return self._send(200, {"cameras": [{"name": c.name_, "status": c.status, "frames": c.frames,
-                                                     "alerts": c.alerts} for c in app.cameras.values()]})
+                                                     "alerts": c.alerts} for c in app.cameras.values()],
+                                        "recordings": app.recordings.status(),
+                                        "zone_sources": sorted(set(app.cameras) | set(app.snapshots))})
             if p == "/api/alerts":
                 return self._send(200, app.store.list())
             if p == "/api/zones":
@@ -118,6 +140,9 @@ def make_server(app):
             if m:
                 cam = self._cam(m.group(1))
                 jpg = cam and (cam.latest_raw if m.group(2) else cam.latest)
+                if not cam:
+                    from urllib.parse import unquote
+                    jpg = app.snapshots.get(unquote(m.group(1)))
                 return self._send(200, jpg, "image/jpeg") if jpg else self._send(404, {"error": "no picture yet"})
             m = re.fullmatch(r"/clips/(\d+)/(\d+)\.jpg", p)
             if m:
@@ -133,9 +158,42 @@ def make_server(app):
                         return self._send(200, f.read(), "video/mp4")
             self._send(404, {"error": "not found"})
 
+        def _upload(self):
+            """Receive a recording as the raw request body and hand it to the checker."""
+            from urllib.parse import parse_qs, urlparse
+            q = parse_qs(urlparse(self.path).query)
+            label = (q.get("label") or [""])[0].strip()
+            name = (q.get("name") or ["recording.mp4"])[0]
+            try:
+                size = int(self.headers.get("Content-Length", 0))
+            except ValueError:
+                size = 0
+            if not re.fullmatch(r"[A-Za-z0-9 _-]{1,40}", label):
+                return self._send(400, {"error": "Camera name: use letters, numbers, spaces, - or _ (max 40)."})
+            if size <= 0 or size > max_upload:
+                return self._send(400, {"error": "The file is empty or larger than %d MB." % (max_upload >> 20)})
+            path = app.recordings.new_path(name)
+            left = size
+            with open(path, "wb") as f:
+                while left > 0:
+                    chunk = self.rfile.read(min(left, 1 << 20))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    left -= len(chunk)
+            if left:
+                os.remove(path)
+                return self._send(400, {"error": "Upload was cut off."})
+            try:
+                return self._send(200, app.recordings.add(path, name, label))
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+
         def do_POST(self):
             if not self._auth():
                 return
+            if self.path.split("?")[0] == "/api/upload":
+                return self._upload()
             try:
                 n = int(self.headers.get("Content-Length", 0))
                 data = json.loads(self.rfile.read(min(n, 1 << 20)) or b"{}")
@@ -146,10 +204,16 @@ def make_server(app):
                 ok = app.store.verdict(data.get("id", 0), data.get("verdict", ""))
                 return self._send(200 if ok else 400, {"ok": ok})
             if p == "/api/zones":
-                if data.get("camera") not in app.cameras:
+                if data.get("camera") not in app.cameras and data.get("camera") not in app.snapshots:
                     return self._send(400, {"error": "unknown camera"})
                 app.zones.save(data["camera"], data.get("zones", []))
                 return self._send(200, {"ok": True})
+            if p == "/api/recording/start":
+                try:
+                    ok = app.recordings.start(int(data.get("id", 0)))
+                except (TypeError, ValueError):
+                    ok = False
+                return self._send(200 if ok else 400, {"ok": ok})
             if p == "/api/bill":            # the billing software can call this after each bill
                 try:
                     app.bills.add(data.get("time", time.time()), data.get("items", 1))

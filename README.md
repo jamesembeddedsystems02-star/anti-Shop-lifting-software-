@@ -8,7 +8,7 @@ paying. No internet is needed after installation and no video leaves the shop.
 
 It never decides that someone is a thief. It shows a clip and the owner decides.
 
-## What it does today (version 0.1)
+## What it does today (version 0.2)
 
 | Rule | When it fires | Needs |
 |---|---|---|
@@ -18,6 +18,7 @@ It never decides that someone is a thief. It shows a clip and the owner decides.
 Also included:
 
 - A web page on the shop network: live view, alerts with clips, "Real theft" / "False alarm" buttons.
+- **Check a recording**: upload a past video on the web page and get alerts for it.
 - A zone editor in the browser: click the shelf, billing and exit areas on the camera picture.
 - Automatic reconnect when a camera drops, and automatic deletion of old clips.
 - A cartoon demo video, so you can see it work before connecting a camera.
@@ -77,6 +78,27 @@ no-bill. The first cartoon customer pays and causes no alert.
 
 Set a password in `config.yaml` (`web: password:`) so only you can open the page.
 
+## Check a past recording
+
+On the main page, under **Check a recording**:
+
+1. Choose a video file exported from your recorder.
+2. Type a camera name, for example `counter`. Use the same name for every video from that camera.
+3. Press **Upload and check**.
+
+If zones already exist for that camera name, the check starts at once. If not, the recording shows
+"needs zones": press **Draw zones**, draw the shelf and exit zones (and billing) on a picture taken
+from the recording, save, then press **Start check**.
+
+Alerts from a recording appear in the Alerts list with the position in the video, for example
+"At 12:34 in the recording". Notes:
+
+- Recordings are checked with the walk-out rule only. Bill times cannot be lined up with a recording yet.
+- The file must be a format OpenCV can read, such as MP4, AVI or MKV. Many recorders export their own
+  format; convert those to MP4 first.
+- Recordings are checked one at a time. The uploaded video is deleted after the check
+  (`keep_uploads: true` keeps it). Alert clips are kept.
+
 ## Bill times (for the no-bill rule)
 
 Turn it on with `rules: use_bills: true`. Then give ShopGuard the time of each bill in either way:
@@ -123,6 +145,7 @@ shopguard/zones.py      shelf / billing / exit areas
 shopguard/logic.py      the alert rules and bill times
 shopguard/pipeline.py   one worker per camera, clip recording
 shopguard/store.py      alerts database and clips
+shopguard/recordings.py upload and check past recordings
 shopguard/web.py        dashboard and zone editor
 shopguard/demo.py       cartoon demo video
 ```

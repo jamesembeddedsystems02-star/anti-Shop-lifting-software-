@@ -2,6 +2,7 @@
 
 data_dir: data            # alerts, clips, zones and bills are kept here
 retention_days: 14        # older alerts and clips are deleted
+keep_uploads: false       # true = keep uploaded recordings after they are checked
 
 process_fps: 5            # pictures per second analysed per camera
 max_width: 960            # larger pictures are shrunk to this width
@@ -26,6 +27,7 @@ web:
   host: 0.0.0.0           # 127.0.0.1 = only this computer; 0.0.0.0 = the shop network
   port: 8080
   password: ""            # set one. Any user name works with this password.
+  max_upload_mb: 4096     # largest recording that can be uploaded
 
 cameras:
   - name: counter

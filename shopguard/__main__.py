@@ -10,6 +10,7 @@ import yaml
 from . import __version__
 from .logic import Bills
 from .pipeline import Camera
+from .recordings import Recordings
 from .store import Store
 from .web import make_server
 from .zones import ZoneStore
@@ -28,6 +29,8 @@ class App:
         for c in cfg.get("cameras", []):
             cam = Camera(c, self)
             self.cameras[cam.name_] = cam
+        self.snapshots = {}                 # pictures from uploaded recordings, for the zone editor
+        self.recordings = Recordings(self)
 
 
 def main():
