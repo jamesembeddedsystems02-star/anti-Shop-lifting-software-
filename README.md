@@ -48,7 +48,7 @@ open the file, or turn on GitHub Pages for the `docs` folder to give it a public
 
 The [Releases page](../../releases) has builds that need no Python:
 
-- `ShopGuard-windows.zip`: unzip, then double-click `ShopGuard.exe`.
+- `ShopGuard-windows.zip`: unzip, then double-click `Install.bat` (see "Windows installer" below).
 - `ShopGuard-linux.tar.gz`: unpack, then run `./ShopGuard`.
 
 - `ShopGuard-android.apk`: companion app for the owner's phone (see "Android app" below).
@@ -124,6 +124,21 @@ Alerts from a recording appear in the Alerts list with the position in the video
   format; convert those to MP4 first.
 - Recordings are checked one at a time. The uploaded video is deleted after the check
   (`keep_uploads: true` keeps it). Alert clips are kept.
+
+## Windows installer
+
+The Windows build includes four batch files. Double-click them; they ask for nothing except
+the one Windows permission prompt.
+
+| File | What it does |
+|---|---|
+| `Install.bat` | Checks the download, unblocks the files, opens port 8080 in the firewall for the shop network, adds a Desktop shortcut, makes ShopGuard start with Windows, tests it, starts it and opens its page |
+| `Start ShopGuard.bat` | Starts ShopGuard and opens the page |
+| `Repair.bat` | Finds and fixes the usual problems by itself: a stuck program, blocked files, an unwritable data folder, a missing or damaged detector model (downloads it again), a missing Visual C++ runtime (installs it), a broken settings file (sets it aside), the firewall rule and the shortcuts. It names the program that is using port 8080 if there is one. Writes `repair-log.txt` |
+| `Uninstall.bat` | Removes the shortcuts and the firewall rule. Alerts, clips and settings stay |
+
+`ShopGuard.exe --check` runs the same self-test from a command window and also tries each camera
+in `config.yaml`.
 
 ## Android app
 

@@ -33,14 +33,103 @@ class App:
         self.recordings = Recordings(self)
 
 
+def check(config_path):
+    """Self-test used by Install.bat and Repair.bat. Prints one line per check.
+
+    Exit code: 0 all good, 1 libraries, 2 settings file, 3 detector model, 4 port in use,
+    5 data folder, 6 a camera could not be opened.
+    """
+    import socket
+
+    def line(good, text):
+        print(("  [OK]   " if good else "  [FAIL] ") + text, flush=True)
+
+    try:
+        import cv2
+        import numpy  # noqa: F401
+        import onnxruntime
+        line(True, "Program libraries load (OpenCV %s, ONNX Runtime %s)" % (cv2.__version__, onnxruntime.__version__))
+    except Exception as e:                      # pragma: no cover - only on a broken install
+        line(False, "A program library cannot load: %s" % e)
+        return 1
+    cfg = {}
+    if config_path and os.path.exists(config_path):
+        try:
+            with open(config_path) as f:
+                cfg = yaml.safe_load(f) or {}
+            if not isinstance(cfg, dict):
+                raise ValueError("the file is not a list of settings")
+            line(True, "Settings file reads correctly: %s" % config_path)
+        except Exception as e:
+            line(False, "Settings file %s has an error: %s" % (config_path, str(e).splitlines()[0]))
+            return 2
+    else:
+        line(True, "No settings file yet, so the cartoon demo will run")
+    code = 0
+    det = dict(cfg.get("detector") or {})
+    if det.get("type", "yolox") == "yolox" and cfg:
+        model = det.get("model", "models/yolox_tiny.onnx")
+        if not os.path.exists(model) or os.path.getsize(model) < 1_000_000:
+            line(False, "Detector model is missing or damaged: %s" % model)
+            code = code or 3
+    model = "models/yolox_tiny.onnx"
+    if os.path.exists(model) and os.path.getsize(model) >= 1_000_000:
+        try:
+            import numpy as np
+            from .detector import make_detector
+            d = make_detector({"type": "yolox", "model": model, "device": det.get("device", "auto")})
+            d.detect(np.zeros((360, 640, 3), np.uint8))
+            line(True, "Person detector works, running on: %s" % d.device)
+        except Exception as e:
+            line(False, "Person detector cannot run: %s" % str(e).splitlines()[0])
+            code = code or 3
+    elif not cfg:
+        line(False, "Detector model is missing or damaged: %s" % model)
+        code = code or 3
+    data = cfg.get("data_dir", "data")
+    try:
+        os.makedirs(data, exist_ok=True)
+        probe = os.path.join(data, "write-test.tmp")
+        with open(probe, "w") as f:
+            f.write("ok")
+        os.remove(probe)
+        line(True, "Data folder is writable: %s" % data)
+    except OSError as e:
+        line(False, "Data folder is not writable: %s (%s)" % (data, e))
+        code = code or 5
+    web = cfg.get("web") or {}
+    port = int(web.get("port", 8080))
+    s = socket.socket()
+    try:
+        s.bind((web.get("host", "0.0.0.0"), port))
+        line(True, "Port %d is free" % port)
+    except OSError:
+        line(False, "Port %d is already used by another program (or ShopGuard is still running)" % port)
+        code = code or 4
+    finally:
+        s.close()
+    for c in cfg.get("cameras") or []:
+        src = c.get("source")
+        cap = cv2.VideoCapture(int(src) if str(src).isdigit() else src)
+        ok = cap.isOpened() and cap.read()[0]
+        cap.release()
+        line(bool(ok), "Camera '%s' %s" % (c.get("name"), "gives a picture" if ok else "could not be opened: check its address, user name and password"))
+        if not ok:
+            code = code or 6
+    return code
+
+
 def main():
     ap = argparse.ArgumentParser(description="ShopGuard: offline shop theft alerts from CCTV")
     ap.add_argument("--config", default=None, help="settings file (default: config.yaml)")
     ap.add_argument("--demo", action="store_true", help="make the cartoon demo video and run it")
     ap.add_argument("--exit-when-done", action="store_true", help="stop after video files finish (for tests)")
     ap.add_argument("--no-web", action="store_true")
+    ap.add_argument("--check", action="store_true", help="test this installation and the settings, then exit")
     ap.add_argument("--version", action="version", version="ShopGuard " + __version__)
     args = ap.parse_args()
+    if args.check:
+        raise SystemExit(check(args.config or "config.yaml"))
     if args.config is None and not args.demo:
         if os.path.exists("config.yaml"):
             args.config = "config.yaml"

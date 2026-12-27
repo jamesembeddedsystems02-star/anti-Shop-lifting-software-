@@ -54,6 +54,36 @@ jobs:
           ./ShopGuard --demo --no-web --exit-when-done | tee run.log
           grep -q "Alerts: 3" run.log
           rm -rf demo run.log
+      - name: Add the Windows installer files
+        if: runner.os == 'Windows'
+        shell: bash
+        run: cp windows/*.bat dist/ShopGuard/
+      - name: Test Install, Repair and Uninstall on Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        working-directory: dist/ShopGuard
+        env:
+          SHOPGUARD_NO_START: "1"
+          SHOPGUARD_NO_PAUSE: "1"
+        run: |
+          call Install.bat || exit /b 1
+          netsh advfirewall firewall show rule name="ShopGuard" | find "8080" || exit /b 1
+          powershell -NoProfile -Command "if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'ShopGuard.lnk'))) { exit 1 }" || exit /b 1
+          echo ---- repair on a healthy install ----
+          call Repair.bat || exit /b 1
+          echo ---- repair with a broken settings file and a damaged model ----
+          echo cameras: [unclosed> config.yaml
+          echo x> models\yolox_tiny.onnx
+          call Repair.bat || exit /b 1
+          dir /b config.broken-*.yaml || exit /b 1
+          for %%F in (models\yolox_tiny.onnx) do if %%~zF LSS 1000000 exit /b 1
+          del config.broken-*.yaml
+          echo ---- uninstall ----
+          call Uninstall.bat || exit /b 1
+          netsh advfirewall firewall show rule name="ShopGuard" >nul 2>&1 && exit /b 1
+          del install-log.txt repair-log.txt 2>nul
+          rmdir /s /q data 2>nul
+          exit /b 0
       - name: Pack (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
