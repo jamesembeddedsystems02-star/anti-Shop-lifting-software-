@@ -39,6 +39,11 @@ Also included:
 - **It has only been tested on the cartoon demo video and one test photo**, not on real shop
   footage. Expect to tune the settings in a real shop.
 
+## Try it in your browser first
+
+`docs/index.html` is a browser demo of the ShopGuard screen with cartoon customers. Nothing to install:
+open the file, or turn on GitHub Pages for the `docs` folder to give it a public address.
+
 ## Download a ready-made build
 
 The [Releases page](../../releases) has builds that need no Python:

@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try ShopGuard in your browser</title>
+<meta name="claude:search" content="Interactive browser demo of ShopGuard, offline shop theft alert software for CCTV. A dark app-style page with a simulated shop camera: cartoon customers pick items from a shelf, pay or do not pay, and alerts for walk-out, no-bill and under-billed appear as cards. Visitors can change speed, check a sample recording and draw zones. Also a product tour, try-before-download page or software simulator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a short pitch, then the product screen itself as the page. One dark world, like the real tool. Indigo = the software, orange = needs checking. */
+:root{color-scheme:dark;--bg:#0f111c;--panel:#191c2b;--panel2:#232750;--ink:#e8eafa;--muted:#9aa0bd;--line:#2b3048;--mark:#9aa0ff;--warn:#ff9a62;--good:#86efac;--display:"Bricolage Grotesque","Trebuchet MS",Arial,sans-serif;--body:"IBM Plex Sans","Segoe UI",Helvetica,Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--body)}
+main{max-width:1080px;margin:0 auto;padding:0 18px 70px}
+h1,h2,h3{font-family:var(--display);line-height:1.12;margin:0;text-wrap:balance}
+p{margin:0 0 12px;max-width:66ch}
+a{color:var(--mark)}
+button,select{font:500 15px var(--body);color:var(--ink);background:var(--panel2);border:1px solid #3a3f63;border-radius:7px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:var(--mark)}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+button.on,button[aria-pressed="true"],button[aria-selected="true"]{background:var(--mark);border-color:var(--mark);color:var(--bg);font-weight:600}
+[hidden]{display:none!important}
+.dim{color:var(--muted);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{padding:44px 0 26px}
+.top h1{font-size:clamp(32px,6vw,54px);font-weight:800;letter-spacing:-.015em}
+.top h1 em{font-style:normal;color:var(--mark)}
+.top p{font-size:19px;margin-top:14px;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 20px}
+.chips span{font:500 13px var(--mono);border:1px solid var(--line);border-radius:99px;padding:5px 12px;color:var(--muted)}
+.cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.cta a.btn{display:inline-block;text-decoration:none;font-weight:600;background:var(--mark);color:var(--bg);border-radius:8px;padding:11px 18px}
+.note{border:1.5px dashed var(--warn);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:14px;margin-top:18px;max-width:none}
+</style>
+<section class="top">
+  <h1>Try <em>ShopGuard</em> before you download it</h1>
+  <p>ShopGuard watches a shop's own CCTV, counts what each customer picks, and tells the owner when someone leaves without paying. Below is the real screen, running a made-up shop.</p>
+  <div class="chips"><span>Works offline</span><span>Uses existing CCTV</span><span>Video stays in the shop</span><span>The owner decides</span></div>
+  <div class="cta"><a class="btn" href="https://github.com/jamesembeddedsystems02-star/anti-Shop-lifting-software-/releases">Download ShopGuard</a><a href="https://github.com/jamesembeddedsystems02-star/anti-Shop-lifting-software-">Source code on GitHub</a></div>
+  <p class="note">This page is a simulation that runs in your browser. The customers are cartoons and no real video is analysed here. The downloaded tool does the same on real camera video.</p>
+</section>
+
+<style>
+.app{background:#11131c;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:12px 16px;background:var(--panel)}
+.bar b{font:700 18px var(--display)}
+.tabs{display:flex;gap:6px;margin-left:auto}
+.view{padding:16px}
+.view h2{font-size:22px;margin:18px 0 10px}
+.view h2:first-child{margin-top:0}
+.live{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+canvas{display:block;width:100%;height:auto;border-radius:6px;background:#000}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.stats div{background:var(--panel);padding:10px}
+.stats small{display:block;color:var(--muted);font:500 11px var(--mono)}
+.stats b{font:700 22px var(--display);font-variant-numeric:tabular-nums}
+#now{background:var(--panel2);border-left:4px solid var(--mark);border-radius:0 8px 8px 0;padding:10px 12px;margin-top:12px;min-height:4.6em}
+#now b{font-family:var(--display)}
+.who{width:100%;border-collapse:collapse;font:400 13px var(--mono);margin-top:12px;font-variant-numeric:tabular-nums}
+.who th{color:var(--muted);font-weight:400;text-align:left;padding:4px;border-bottom:1px solid var(--line);font-size:11px}
+.who td{padding:4px;border-bottom:1px solid var(--line)}
+.who tr.bad td{color:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.alert img{width:100%;border-radius:6px;display:block;background:#000}
+.alert .rule{color:var(--warn);font-weight:700}
+.ok{color:var(--good)}.bad{color:var(--warn)}
+@media (max-width:820px){.live{grid-template-columns:minmax(0,1fr)}.tabs{margin-left:0}}
+</style>
+<section class="app" id="app">
+  <div class="bar"><b>ShopGuard</b><span class="dim">offline · video stays on this machine</span>
+    <div class="tabs" role="tablist" aria-label="ShopGuard pages"><button type="button" role="tab" id="tabMain" aria-selected="true">Main page</button><button type="button" role="tab" id="tabZones" aria-selected="false">Set up zones</button></div>
+  </div>
+
+  <div class="view" id="viewMain">
+    <h2>Live</h2>
+    <div class="live">
+      <div class="card">
+        <canvas id="cam" width="640" height="360" role="img" aria-label="Simulated camera: cartoon customers walk to a shelf, pick items, go to the billing counter or straight to the exit">Simulated camera picture of a shop.</canvas>
+        <div class="row"><b>demo</b><span class="dim" id="camState">running</span>
+          <span style="margin-left:auto" class="row" role="group" aria-label="Speed"><button type="button" id="pause">Pause</button><button type="button" data-speed="1" aria-pressed="false">1×</button><button type="button" data-speed="2" aria-pressed="true">2×</button><button type="button" data-speed="4" aria-pressed="false">4×</button></span></div>
+      </div>
+      <div class="card">
+        <div class="stats">
+          <div><small>CUSTOMERS SEEN</small><b id="sSeen">0</b></div>
+          <div><small>PICKS COUNTED</small><b id="sPicks">0</b></div>
+          <div><small>BILLS READ</small><b id="sBills">0</b></div>
+          <div><small>ALERTS</small><b id="sAlerts">0</b></div>
+        </div>
+        <div id="now"><b>What is happening:</b> a customer is about to walk in. Watch the label over their head: it counts every item they take.</div>
+        <table class="who"><thead><tr><th>PERSON</th><th>PICKS</th><th>BILLED</th><th>RESULT</th></tr></thead><tbody id="who"><tr><td colspan="4" class="dim">Nobody in the shop yet.</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <h2>Check a recording</h2>
+    <div class="card">
+      <div class="row" style="margin-top:0"><button type="button" class="on" id="recGo">Check the sample recording</button><span class="dim">In the real tool you upload a past video from your recorder here, with an optional file of bill times.</span></div>
+      <div id="recs"></div>
+    </div>
+
+    <h2>Alerts</h2>
+    <div class="grid" id="alerts"><p class="dim" id="noAlerts">No alerts yet. The first one appears when a customer leaves without paying.</p></div>
+  </div>
+
+  <div class="view" id="viewZones" hidden>
+    <h2>Set up zones</h2>
+    <p class="dim" style="max-width:none">Zones tell ShopGuard where things are in the camera picture. Try drawing one: pick a type, click the corners on the picture, then press Finish zone. The four zones already shown are the ones the demo uses.</p>
+    <div class="row"><label class="dim" for="zKind">Zone type</label><select id="zKind"><option>shelf</option><option>products</option><option>billing</option><option>exit</option></select><button type="button" id="zFin">Finish zone</button><button type="button" id="zUndo">Undo point</button><button type="button" id="zClear">Remove my zones</button><span id="zMsg" class="ok" role="status"></span></div>
+    <div class="card" style="margin-top:12px"><canvas id="zcv" width="640" height="360" role="img" aria-label="Shop picture for drawing zones">Shop picture for drawing zones.</canvas></div>
+    <p class="dim" style="max-width:none;margin-top:10px"><b style="color:#3ca0ff">shelf</b>: the floor where people stand at a shelf. <b style="color:#c850c8">products</b>: the shelf front where hands reach in. <b style="color:#5ac85a">billing</b>: the floor in front of the counter. <b style="color:#ff8c3c">exit</b>: the floor at the door.</p>
+  </div>
+</section>
+
+<style>
+.explain{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:26px}
+.explain div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.explain h3{font-size:17px}
+.explain p{font-size:15px;color:var(--muted);margin:8px 0 0}
+.limits{margin-top:26px;border-top:1px solid var(--line);padding-top:20px}
+.limits h2{font-size:22px;margin-bottom:10px}
+.limits li{margin-bottom:6px;max-width:70ch}
+</style>
+<section>
+  <div class="explain">
+    <div><h3>1. It follows each person</h3><p>Every customer gets a box and a number. No names or faces are stored.</p></div>
+    <div><h3>2. It counts picks</h3><p>Each reach into the shelf adds one to the label, and a yellow box marks where it happened.</p></div>
+    <div><h3>3. It checks the bill</h3><p>At the counter it reads how many items were billed and compares that with the picks.</p></div>
+    <div><h3>4. It tells the owner</h3><p>A mismatch becomes an alert with a clip. The owner presses Real theft or False alarm.</p></div>
+  </div>
+  <div class="limits">
+    <h2>What to know before you download</h2>
+    <ul>
+      <li>The real tool runs on a Windows or Linux PC in the shop. There is also an Android companion app for the owner's phone.</li>
+      <li>Pick counting is an estimate based on movement at the shelf. It can miscount.</li>
+      <li>Version 0.3 has been tested on a cartoon demo video only, not yet in a real shop.</li>
+      <li>Video of customers is personal data. Put up a notice and check your local rules before real use.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const W=640,H=360,cv=$('cam'),g=cv.getContext('2d'),zc=$('zcv'),zg=zc.getContext('2d');
+const Z={products:[150,40,500,80],shelf:[150,85,500,150],billing:[380,240,520,320],exit:[590,200,639,340]};
+const COL={shelf:'#3ca0ff',products:'#c850c8',billing:'#5ac85a',exit:'#ff8c3c'};
+const BODY=['#ffc84a','#8cff78','#c896ff','#f0e650'];
+const PLAN=[
+ {picks:3,bill:3,  say:'This customer takes three items and pays for three. Nothing to report.'},
+ {picks:2,walk:true,say:'This customer takes two items and heads straight for the door.'},
+ {picks:2,bill:0,  say:'This customer stands at the counter, but the till records no bill.'},
+ {picks:5,bill:3,  say:'This customer takes five items. Watch how many the till records.'}
+];
+let speed=2,paused=false,last=0,t=0,idx=0,person=null,gap=1.5,nextId=1,boxes=[],till=null,rows=[],stats={seen:0,picks:0,bills:0,alerts:0},shot=null,myZones=[],cur=[];
+const inZ=(z,x,y)=>x>=Z[z][0]&&x<=Z[z][2]&&y>=Z[z][1]&&y<=Z[z][3];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function spawn(){
+ const p=PLAN[idx%PLAN.length],id=nextId++;
+ const steps=[{go:[300,100]},{pick:p.picks}];
+ if(p.walk)steps.push({go:[560,180]});else steps.push({go:[450,260]},{wait:3,bill:p.bill});
+ steps.push({go:[615,270]},{go:[730,270]});
+ person={id,color:BODY[idx%4],x:-40,y:300,steps,i:0,tm:0,reach:0,done:0,picks:0,billed:null,shelf:0,billT:0,judged:false,flag:false,result:'shopping'};
+ rows.unshift(person);if(rows.length>4)rows.pop();
+ stats.seen++;idx++;
+ $('now').innerHTML='<b>What is happening:</b> '+p.say;
+}
+function judge(p){
+ p.judged=true;
+ if(p.shelf<2){p.result='left';return}
+ let rule=null,msg='';
+ if(p.billT<2){rule='walk-out';msg='Person '+p.id+' stood at a shelf ('+p.picks+' picks seen) and left without stopping at billing.'}
+ else if(!p.billed){rule='no-bill';msg='Person '+p.id+' stood at billing but no bill was recorded. '+p.picks+' picks seen.'}
+ else if(p.billed<p.picks){rule='under-billed';msg='Person '+p.id+': '+p.picks+' picks seen, '+p.billed+' items billed.'}
+ if(!rule){p.result='paid, OK';$('now').innerHTML='<b>What is happening:</b> picks and bill match, so the owner is not disturbed.';return}
+ p.flag=true;p.result='CHECK CLIP';shot={rule,msg,cam:'demo'};
+ $('now').innerHTML='<b>Alert:</b> '+esc(msg)+' A clip is now waiting for the owner below.';
+}
+function step(dt){
+ t+=dt;boxes=boxes.filter(b=>(b.t-=dt)>0);if(till&&(till.t-=dt)<=0)till=null;
+ if(!person){gap-=dt;if(gap<=0)spawn();return}
+ const p=person,s=p.steps[p.i];
+ if(!s){person=null;gap=1.6;return}
+ if(s.go){const dx=s.go[0]-p.x,dy=s.go[1]-p.y,d=Math.hypot(dx,dy),v=90*dt;if(d<=v){p.x=s.go[0];p.y=s.go[1];p.i++}else{p.x+=dx/d*v;p.y+=dy/d*v}}
+ else if(s.pick){p.tm+=dt;const cyc=1.1,ph=p.tm%cyc;p.reach=ph<.5?Math.sin(ph/.5*Math.PI):0;
+  const n=Math.min(s.pick,Math.floor((p.tm+.6)/cyc));
+  if(n>p.done){p.done=n;p.picks=n;stats.picks++;boxes.push({x:p.x-4+((n*37)%40)-20,y:44,w:26,h:32,n,t:2})}
+  if(p.tm>=s.pick*cyc){p.reach=0;p.tm=0;p.i++}}
+ else if(s.wait){p.tm+=dt;if(s.bill&&p.billed===null&&p.tm>1.2){p.billed=s.bill;stats.bills++;till={txt:'BILL: '+s.bill+' items',t:2.2}}if(p.tm>=s.wait){p.tm=0;p.i++}}
+ const fy=p.y+30;
+ if(inZ('shelf',p.x,fy))p.shelf+=dt;
+ if(inZ('billing',p.x,fy))p.billT+=dt;
+ if(inZ('exit',p.x,fy)&&!p.judged)judge(p);
+}
+function scene(c,people,opts){
+ c.fillStyle='#30343c';c.fillRect(0,0,W,H);
+ c.fillStyle='#646e78';c.fillRect(150,40,350,40);
+ const pc=['#e05050','#58b058','#4a90d8','#e8c040'];for(let k=0;k<17;k++){c.fillStyle=pc[k%4];c.fillRect(160+k*20,50,12,20)}
+ c.fillStyle='#646e78';c.fillRect(400,325,100,25);c.fillStyle='#1e1e1e';c.font='700 15px sans-serif';c.textAlign='center';c.fillText('BILLING',450,343);
+ c.fillStyle='#c8c8c8';c.fillText('EXIT',612,190);
+ c.lineWidth=2;c.font='500 12px sans-serif';c.textAlign='left';
+ for(const k in Z){const z=Z[k];c.strokeStyle=COL[k];c.strokeRect(z[0],z[1],z[2]-z[0],z[3]-z[1]);c.fillStyle=COL[k];c.fillText(k+' 1',z[0]+4,z[1]+14)}
+ if(opts&&opts.zones)opts.zones();
+ (opts&&opts.boxes||[]).forEach(b=>{c.strokeStyle='#ffe600';c.lineWidth=2;c.strokeRect(b.x,b.y,b.w,b.h);c.fillStyle='#ffe600';c.font='700 12px sans-serif';c.fillText('pick '+b.n,b.x+b.w+3,b.y+12)});
+ people.forEach(p=>{
+  if(p.reach>0){c.strokeStyle=p.color;c.lineWidth=6;c.beginPath();c.moveTo(p.x,p.y-14);c.lineTo(p.x+6,p.y-14-(p.y-14-62)*p.reach);c.stroke()}
+  c.fillStyle=p.color;c.beginPath();c.ellipse(p.x,p.y,15,30,0,0,7);c.fill();
+  c.fillStyle='#e6e6e6';c.beginPath();c.arc(p.x,p.y-22,10,0,7);c.fill();
+  const col=p.flag?'#ff4040':'#00c8ff';c.strokeStyle=col;c.lineWidth=p.flag?3:2;c.strokeRect(p.x-20,p.y-36,40,70);
+  c.fillStyle=col;c.font='700 14px sans-serif';c.textAlign='center';
+  c.fillText('P'+p.id+' picks:'+p.picks+(p.flag?' CHECK':''),Math.max(60,Math.min(W-70,p.x)),Math.max(14,p.y-42));c.textAlign='left'});
+ if(opts&&opts.till){c.fillStyle='#fff';c.font='700 15px sans-serif';c.textAlign='center';c.fillText(opts.till.txt,450,314);c.textAlign='left'}
+}
+function addAlert(a,img){
+ stats.alerts++;const n=$('noAlerts');if(n)n.remove();
+ const d=document.createElement('div');d.className='card alert';
+ d.innerHTML='<img alt="Clip frame for this alert" src="'+img+'"><div class="row"><span class="rule">'+esc(a.rule)+'</span><span class="dim">'+new Date().toLocaleTimeString()+' · '+esc(a.cam)+'</span></div><div>'+esc(a.msg)+'</div><div class="row"><button type="button" data-v="real">Real theft</button><button type="button" data-v="false">False alarm</button><span class="dim" role="status"></span></div>';
+ d.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{d.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));d.querySelector('[role=status]').textContent=b.dataset.v==='real'?'Saved as real theft.':'Saved as false alarm.'}));
+ const box=$('alerts');box.prepend(d);while(box.children.length>9)box.lastChild.remove();
+}
+function ui(){
+ $('sSeen').textContent=stats.seen;$('sPicks').textContent=stats.picks;$('sBills').textContent=stats.bills;$('sAlerts').textContent=stats.alerts;
+ $('who').innerHTML=rows.length?rows.map(p=>'<tr'+(p.flag?' class="bad"':'')+'><td>P'+p.id+'</td><td>'+p.picks+'</td><td>'+(p.billed===null?'–':p.billed)+'</td><td>'+p.result+'</td></tr>').join(''):'<tr><td colspan="4" class="dim">Nobody in the shop yet.</td></tr>';
+}
+function frame(now){
+ const dt=Math.min(.1,(now-last)/1000||0)*speed;last=now;
+ if(!paused){step(dt);if(rec)recStep(dt)}
+ scene(g,person?[person]:[],{boxes,till});
+ if(shot){addAlert(shot,cv.toDataURL('image/jpeg',.7));shot=null}
+ ui();requestAnimationFrame(frame);
+}
+/* ---- check a recording (simulated) ---- */
+let rec=null;
+function recRender(){$('recs').innerHTML=rec?'<div class="row"><b>sample_monday.mp4</b><span class="dim">counter · 2 bills</span>'+(rec.p<1?'<span class="ok">checking '+Math.round(rec.p*100)+'%</span>':'<span class="ok">done</span><span>3 alerts</span>')+'</div>':''}
+function recStep(dt){
+ if(rec.p>=1)return;rec.p=Math.min(1,rec.p+dt/9);
+ const due=[[.42,'walk-out','Person 3 stood at a shelf (2 picks seen) and left without stopping at billing. At 0:38 in the recording.',2,null,1],[.66,'no-bill','Person 4 stood at billing but no bill was recorded. 2 picks seen. At 0:59 in the recording.',2,null,2],[.95,'under-billed','Person 5: 5 picks seen, 3 items billed. At 1:26 in the recording.',5,3,3]];
+ due.forEach((d,i)=>{if(rec.p>=d[0]&&rec.n===i){rec.n++;const o=document.createElement('canvas');o.width=W;o.height=H;scene(o.getContext('2d'),[{id:d[5]+2,color:BODY[d[5]],x:612,y:270,picks:d[3],flag:true,reach:0}],{});addAlert({rule:d[1],msg:d[2],cam:'recording: sample_monday.mp4'},o.toDataURL('image/jpeg',.7))}});
+ recRender();
+}
+$('recGo').addEventListener('click',()=>{rec={p:0,n:0};recRender()});
+/* ---- controls ---- */
+document.querySelectorAll('[data-speed]').forEach(b=>b.addEventListener('click',()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+$('pause').addEventListener('click',()=>{paused=!paused;$('pause').textContent=paused?'Play':'Pause';$('camState').textContent=paused?'paused':'running'});
+function tab(z){$('viewMain').hidden=z;$('viewZones').hidden=!z;$('tabMain').setAttribute('aria-selected',!z);$('tabZones').setAttribute('aria-selected',z);if(z)zdraw()}
+$('tabMain').addEventListener('click',()=>tab(false));$('tabZones').addEventListener('click',()=>tab(true));
+/* ---- zone editor ---- */
+function zdraw(){
+ scene(zg,[],{zones(){
+  const poly=(pts,c,closed)=>{if(!pts.length)return;zg.strokeStyle=c;zg.fillStyle=c+'44';zg.lineWidth=3;zg.beginPath();pts.forEach((q,i)=>zg[i?'lineTo':'moveTo'](q[0],q[1]));if(closed){zg.closePath();zg.fill()}zg.stroke();pts.forEach(q=>{zg.fillStyle=c;zg.fillRect(q[0]-4,q[1]-4,8,8)})};
+  myZones.forEach(z=>{poly(z.pts,COL[z.kind],true);zg.fillStyle='#fff';zg.font='700 13px sans-serif';zg.fillText('my '+z.kind,z.pts[0][0]+6,z.pts[0][1]+16)});
+  poly(cur,COL[$('zKind').value],false)}});
+}
+zc.addEventListener('click',e=>{const r=zc.getBoundingClientRect();cur.push([(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]);$('zMsg').textContent=cur.length<3?'':'Press Finish zone when the shape is complete.';zdraw()});
+$('zFin').addEventListener('click',()=>{if(cur.length<3){$('zMsg').textContent='Click at least three corners first.';return}myZones.push({kind:$('zKind').value,pts:cur});cur=[];$('zMsg').textContent='Zone added. In the real tool you would now press Save.';zdraw()});
+$('zUndo').addEventListener('click',()=>{cur.pop();zdraw()});
+$('zClear').addEventListener('click',()=>{myZones=[];cur=[];$('zMsg').textContent='';zdraw()});
+$('zKind').addEventListener('change',zdraw);
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({speed}));
+const start=d=>{if(d&&[1,2,4].includes(d.speed)){speed=d.speed;document.querySelectorAll('[data-speed]').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.speed===speed))}requestAnimationFrame(frame)};
+hot&&hot.ready?hot.ready(start):start(hot&&hot.data);
+})();
+</script>
+</body>
+</html>
