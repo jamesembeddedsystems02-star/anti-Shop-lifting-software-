@@ -223,6 +223,8 @@ def make_server(app):
             except Exception:
                 return self._send(400, {"error": "bad JSON"})
             p = self.path.split("?")[0]
+            if not isinstance(data, dict):
+                return self._send(400, {"error": "expected a JSON object"})
             if p == "/api/verdict":
                 ok = app.store.verdict(data.get("id", 0), data.get("verdict", ""))
                 return self._send(200 if ok else 400, {"ok": ok})
@@ -241,7 +243,7 @@ def make_server(app):
                 try:
                     app.bills.add(data.get("time", time.time()), data.get("items", 1))
                 except (TypeError, ValueError):
-                    return self._send(400, {"error": "need items (number)"})
+                    return self._send(400, {"error": "expected a valid time and positive whole item count"})
                 return self._send(200, {"ok": True})
             self._send(404, {"error": "not found"})
 

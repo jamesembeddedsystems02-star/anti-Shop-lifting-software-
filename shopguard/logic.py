@@ -11,6 +11,7 @@ The software never decides that someone is a thief. It sends a clip for the owne
 import csv
 import datetime
 import io
+import math
 import os
 import re
 import threading
@@ -43,20 +44,35 @@ class Bills:
         return datetime.datetime.fromisoformat(s).timestamp()
 
     @classmethod
+    def _row(cls, time_value, items):
+        try:
+            t = cls.parse_time(time_value)
+        except (OverflowError, OSError) as exc:
+            raise ValueError("invalid bill time") from exc
+        # Accept whole counts exported as e.g. 3.0 without rounding fractions.
+        count = str(items).strip()
+        if not math.isfinite(t) or not re.fullmatch(r"[0-9]+(?:\.0+)?", count):
+            raise ValueError("invalid bill time or item count")
+        n = int(count.split(".")[0])
+        if n < 1:
+            raise ValueError("item count must be positive")
+        return t, n
+
+    @classmethod
     def parse_csv(cls, text):
         rows = []
         for r in csv.reader(io.StringIO(text)):
             if len(r) < 2:
                 continue
             try:
-                rows.append((cls.parse_time(r[0]), int(float(r[1]))))
+                rows.append(cls._row(r[0], r[1]))
             except ValueError:
                 continue                         # header line or a broken line
         return rows
 
     def add(self, t, items):
         with self.lock:
-            self.rows.append((self.parse_time(t), int(items)))
+            self.rows.append(self._row(t, items))
 
     def _reload(self):
         if not self.path or not os.path.exists(self.path):
@@ -130,14 +146,20 @@ class Rules:
             p.seen = t
             fx, fy = tr.foot
             kinds = self.zones.kinds_at(self.cam, (fx / w, fy / h))
+            was_in_shelf = p.in_shelf
             p.in_shelf = "shelf" in kinds
             if p.in_shelf:
                 before = p.shelf_run
                 p.shelf_run += dt
-                if before < self.min_shelf <= p.shelf_run:
+                if (before < self.min_shelf <= p.shelf_run or
+                        (self.min_shelf <= 0 and not was_in_shelf)):
                     p.shelf_stops += 1
             else:
                 p.shelf_run = 0.0
+            # The same door can be crossed on entry. Start checkout and
+            # exit evaluation only once this track has stopped at a shelf.
+            if not p.shelf_stops:
+                continue
             if "billing" in kinds:
                 p.bill_time += dt
                 if p.bill_in is None:
@@ -158,7 +180,7 @@ class Rules:
         if p.shelf_stops < 1:
             return None
         counted = self.count_picks and p.picks > 0
-        if p.bill_time < self.min_bill:
+        if p.bill_in is None or p.bill_time < self.min_bill:
             seen = " (%s seen)" % _n(p.picks, "pick") if counted else ""
             return {"rule": "walk-out", "track": tid, "t": t, "picks": p.picks,
                     "message": "Person %d stood at a shelf%s and left without stopping at billing." % (tid, seen)}
